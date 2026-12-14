@@ -9,7 +9,9 @@ import {
   GitCommit,
   HardDrive,
   Loader2,
+  Package,
   RefreshCw,
+  Search,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -59,6 +61,8 @@ export function ProjectDrawer({
   onOpenPath,
 }: ProjectDrawerProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [depFilter, setDepFilter] = useState<'all' | 'dependencies' | 'dev_dependencies' | 'dependency_overrides'>('all');
+  const [depSearch, setDepSearch] = useState('');
 
   if (!project) return null;
 
@@ -300,6 +304,167 @@ export function ProjectDrawer({
                 <code className="text-[11px] text-muted truncate">
                   {project.versions.localPropertiesFlutterSdk}
                 </code>
+              </div>
+            )}
+          </section>
+
+          {/* Dependencies & Versions */}
+          <section>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <Package className="w-3.5 h-3.5" />
+                Dependencies ({project.dependencies.length})
+              </h3>
+              <span className="text-[11px] font-mono text-muted">
+                {project.dependenciesCount} runtime · {project.devDependenciesCount} dev
+                {project.transitiveDependenciesCount > 0
+                  ? ` · ${project.transitiveDependenciesCount} transitive`
+                  : ''}
+              </span>
+            </div>
+
+            {project.dependencies.length === 0 ? (
+              <div className="p-4 rounded-xl surface-elevated text-xs text-muted">
+                No dependencies declared in <code>pubspec.yaml</code>.
+              </div>
+            ) : (
+              <div className="rounded-xl surface-elevated overflow-hidden">
+                {/* Filter Tabs & Package Search */}
+                <div className="px-3.5 py-2.5 border-b border-subtle flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-surface)]/40">
+                  <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                    {(
+                      [
+                        ['all', `All (${project.dependencies.length})`],
+                        [
+                          'dependencies',
+                          `Runtime (${
+                            project.dependencies.filter((d) => d.section === 'dependencies').length
+                          })`,
+                        ],
+                        [
+                          'dev_dependencies',
+                          `Dev (${
+                            project.dependencies.filter((d) => d.section === 'dev_dependencies')
+                              .length
+                          })`,
+                        ],
+                        ...(project.dependencies.some((d) => d.section === 'dependency_overrides')
+                          ? ([
+                              [
+                                'dependency_overrides',
+                                `Overrides (${
+                                  project.dependencies.filter(
+                                    (d) => d.section === 'dependency_overrides'
+                                  ).length
+                                })`,
+                              ],
+                            ] as const)
+                          : []),
+                      ] as const
+                    ).map(([k, label]) => (
+                      <button
+                        key={k}
+                        onClick={() => setDepFilter(k)}
+                        className={`px-2 py-1 rounded-md border cursor-pointer transition-colors ${
+                          depFilter === k
+                            ? 'bg-sky-500/15 border-sky-500/40 text-sky-400 font-medium'
+                            : 'surface-card text-secondary hover:text-primary'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {project.dependencies.length > 6 && (
+                    <div className="relative w-full sm:w-44">
+                      <Search className="w-3 h-3 text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={depSearch}
+                        onChange={(e) => setDepSearch(e.target.value)}
+                        placeholder="Filter packages..."
+                        className="w-full pl-7 pr-2.5 py-1 rounded-md surface-card text-[11px] text-primary placeholder:text-[var(--text-muted)] focus:outline-none focus:border-sky-500/50"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Package Rows */}
+                <div className="divide-y divide-[var(--border-subtle)] max-h-80 overflow-y-auto">
+                  {project.dependencies
+                    .filter((d) => (depFilter === 'all' ? true : d.section === depFilter))
+                    .filter((d) =>
+                      depSearch.trim()
+                        ? d.name.toLowerCase().includes(depSearch.trim().toLowerCase())
+                        : true
+                    )
+                    .map((d) => (
+                      <div
+                        key={`${d.section}-${d.name}`}
+                        className="px-3.5 py-2 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            {d.source === 'hosted' ? (
+                              <a
+                                href={`https://pub.dev/packages/${encodeURIComponent(d.name)}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="font-mono font-semibold text-primary hover:text-sky-400 inline-flex items-center gap-1 truncate"
+                                title={`Open ${d.name} on pub.dev`}
+                              >
+                                <span className="truncate">{d.name}</span>
+                                <ExternalLink className="w-2.5 h-2.5 opacity-60 shrink-0" />
+                              </a>
+                            ) : (
+                              <span className="font-mono font-semibold text-primary truncate">
+                                {d.name}
+                              </span>
+                            )}
+
+                            {d.section === 'dev_dependencies' && (
+                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-violet-500/15 text-violet-300 font-medium">
+                                dev
+                              </span>
+                            )}
+                            {d.section === 'dependency_overrides' && (
+                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 font-medium">
+                                override
+                              </span>
+                            )}
+                            {d.source !== 'hosted' && (
+                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-white/5 text-muted font-mono">
+                                {d.source}
+                              </span>
+                            )}
+                          </div>
+                          {d.detail && (
+                            <div className="text-[11px] font-mono text-muted truncate max-w-[300px]">
+                              {d.detail}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 font-mono text-[11px]">
+                          <span
+                            className="text-muted"
+                            title="Declared version constraint in pubspec.yaml"
+                          >
+                            {d.constraint}
+                          </span>
+                          {d.resolvedVersion && (
+                            <span
+                              className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 font-semibold border border-sky-500/25"
+                              title="Resolved version in pubspec.lock"
+                            >
+                              {d.resolvedVersion}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                </div>
               </div>
             )}
           </section>

@@ -95,6 +95,15 @@ export interface GitInfo {
 
 export type ProjectKind = 'app' | 'plugin' | 'package' | 'module' | 'dart';
 
+export interface DependencyInfo {
+  name: string;
+  section: 'dependencies' | 'dev_dependencies' | 'dependency_overrides';
+  constraint: string;
+  resolvedVersion: string | null;
+  source: 'hosted' | 'sdk' | 'git' | 'path' | 'other';
+  detail: string | null;
+}
+
 export interface FlutterProject {
   id: string;
   folderName: string;
@@ -110,6 +119,8 @@ export interface FlutterProject {
   versions: VersionsInfo;
   dependenciesCount: number;
   devDependenciesCount: number;
+  transitiveDependenciesCount: number;
+  dependencies: DependencyInfo[];
   hasBuildDir: boolean;
   buildDirSizeBytes: number;
   lastModifiedIso: string;

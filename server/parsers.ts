@@ -1,7 +1,13 @@
 import path from 'node:path';
 import YAML from 'yaml';
 import { pathExists, readTextSafe } from './fsBrowser.js';
-import type { PlatformInfo, PlatformKey, ProjectKind, VersionsInfo } from './types.js';
+import type {
+  DependencyInfo,
+  PlatformInfo,
+  PlatformKey,
+  ProjectKind,
+  VersionsInfo,
+} from './types.js';
 
 export interface ParsedProjectMetadata {
   isFlutterProject: boolean;
@@ -11,6 +17,8 @@ export interface ParsedProjectMetadata {
   projectKind: ProjectKind;
   dependenciesCount: number;
   devDependenciesCount: number;
+  transitiveDependenciesCount: number;
+  dependencies: DependencyInfo[];
   platforms: PlatformInfo[];
   versions: VersionsInfo;
 }
@@ -162,19 +170,128 @@ export async function parseFlutterProjectMetadata(
   else if (pubspec.flutter?.plugin) projectKind = 'plugin';
   else if (pubspec.flutter?.module) projectKind = 'module';
 
-  // Read pubspec.lock for resolved SDK constraints
+  // Read pubspec.lock for resolved SDK constraints and locked package versions
   const lockRaw = await readTextSafe(path.join(projectPath, 'pubspec.lock'));
   let dartLockConstraint: string | null = null;
   let flutterLockConstraint: string | null = null;
+  const lockedPackages = new Map<
+    string,
+    { version: string | null; source: string | null; dependency: string | null }
+  >();
+  let transitiveDependenciesCount = 0;
+
   if (lockRaw) {
-    const sdksBlock = lockRaw.match(/^sdks:\s*\n((?:\s+.+\n?)*)/m);
-    if (sdksBlock) {
-      const dartM = sdksBlock[1].match(/^\s+dart:\s*["']?([^"'\n]+)["']?/m);
-      const flM = sdksBlock[1].match(/^\s+flutter:\s*["']?([^"'\n]+)["']?/m);
-      dartLockConstraint = dartM?.[1]?.trim() ?? null;
-      flutterLockConstraint = flM?.[1]?.trim() ?? null;
+    try {
+      const lockParsed = YAML.parse(lockRaw);
+      if (lockParsed && typeof lockParsed === 'object') {
+        if (lockParsed.sdks && typeof lockParsed.sdks === 'object') {
+          if (typeof lockParsed.sdks.dart === 'string') {
+            dartLockConstraint = lockParsed.sdks.dart.trim();
+          }
+          if (typeof lockParsed.sdks.flutter === 'string') {
+            flutterLockConstraint = lockParsed.sdks.flutter.trim();
+          }
+        }
+        if (lockParsed.packages && typeof lockParsed.packages === 'object') {
+          for (const [pkgName, pkgObj] of Object.entries(lockParsed.packages)) {
+            if (!pkgObj || typeof pkgObj !== 'object') continue;
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const p = pkgObj as Record<string, any>;
+            const depKind = typeof p.dependency === 'string' ? p.dependency : null;
+            if (depKind === 'transitive') transitiveDependenciesCount++;
+            lockedPackages.set(pkgName, {
+              version: p.version !== undefined && p.version !== null ? String(p.version) : null,
+              source: typeof p.source === 'string' ? p.source : null,
+              dependency: depKind,
+            });
+          }
+        }
+      }
+    } catch {
+      const sdksBlock = lockRaw.match(/^sdks:\s*\n((?:\s+.+\n?)*)/m);
+      if (sdksBlock) {
+        const dartM = sdksBlock[1].match(/^\s+dart:\s*["']?([^"'\n]+)["']?/m);
+        const flM = sdksBlock[1].match(/^\s+flutter:\s*["']?([^"'\n]+)["']?/m);
+        dartLockConstraint = dartM?.[1]?.trim() ?? null;
+        flutterLockConstraint = flM?.[1]?.trim() ?? null;
+      }
     }
   }
+
+  const normalizeSource = (src: string | null | undefined): DependencyInfo['source'] => {
+    if (src === 'hosted' || src === 'sdk' || src === 'git' || src === 'path') return src;
+    return src ? 'other' : 'hosted';
+  };
+
+  const buildDependencyList = (): DependencyInfo[] => {
+    const out: DependencyInfo[] = [];
+    const sections: [
+      DependencyInfo['section'],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      Record<string, any> | undefined,
+    ][] = [
+      ['dependencies', deps],
+      ['dev_dependencies', devDeps],
+      [
+        'dependency_overrides',
+        pubspec.dependency_overrides && typeof pubspec.dependency_overrides === 'object'
+          ? pubspec.dependency_overrides
+          : undefined,
+      ],
+    ];
+
+    for (const [section, mapObj] of sections) {
+      if (!mapObj || typeof mapObj !== 'object') continue;
+      for (const [name, spec] of Object.entries(mapObj)) {
+        const locked = lockedPackages.get(name);
+        let constraint = 'any';
+        let source: DependencyInfo['source'] = locked ? normalizeSource(locked.source) : 'hosted';
+        let detail: string | null = null;
+
+        if (typeof spec === 'string') {
+          constraint = spec.trim() || 'any';
+        } else if (typeof spec === 'number') {
+          constraint = String(spec);
+        } else if (spec && typeof spec === 'object') {
+          if (typeof spec.sdk === 'string') {
+            source = 'sdk';
+            constraint = `sdk: ${spec.sdk}`;
+            detail = spec.sdk;
+          } else if (typeof spec.path === 'string') {
+            source = 'path';
+            constraint = 'local path';
+            detail = spec.path;
+          } else if (spec.git) {
+            source = 'git';
+            if (typeof spec.git === 'string') {
+              constraint = 'git';
+              detail = spec.git;
+            } else if (typeof spec.git === 'object') {
+              constraint = spec.git.ref ? `git@${spec.git.ref}` : 'git';
+              detail = typeof spec.git.url === 'string' ? spec.git.url : null;
+            }
+          } else if (spec.version !== undefined && spec.version !== null) {
+            constraint = String(spec.version);
+          } else {
+            source = 'other';
+            constraint = 'custom';
+          }
+        }
+
+        out.push({
+          name,
+          section,
+          constraint,
+          resolvedVersion: locked?.version ?? null,
+          source,
+          detail,
+        });
+      }
+    }
+    return out;
+  };
+
+  const dependencies = buildDependencyList();
 
   // FVM config (.fvm/fvm_config.json or .fvmrc)
   let fvmFlutterVersion: string | null = null;
@@ -593,6 +710,8 @@ export async function parseFlutterProjectMetadata(
     projectKind,
     dependenciesCount: Object.keys(deps).length,
     devDependenciesCount: Object.keys(devDeps).length,
+    transitiveDependenciesCount,
+    dependencies,
     platforms,
     versions,
   };

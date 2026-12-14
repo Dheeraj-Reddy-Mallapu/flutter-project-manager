@@ -178,6 +178,14 @@ export function ProjectCard({
               SDK {project.versions.compileSdk}
             </span>
           )}
+          {project.dependenciesCount > 0 && (
+            <span
+              title={`${project.dependenciesCount} runtime · ${project.devDependenciesCount} dev dependencies`}
+              className="font-mono text-[11px] px-2 py-0.5 rounded surface-elevated text-secondary"
+            >
+              {project.dependenciesCount} deps
+            </span>
+          )}
         </div>
       </div>
 

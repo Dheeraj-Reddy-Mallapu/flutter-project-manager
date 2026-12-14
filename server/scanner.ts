@@ -138,6 +138,8 @@ export async function inspectSingleProject(
     versions: meta.versions,
     dependenciesCount: meta.dependenciesCount,
     devDependenciesCount: meta.devDependenciesCount,
+    transitiveDependenciesCount: meta.transitiveDependenciesCount,
+    dependencies: meta.dependencies,
     hasBuildDir,
     buildDirSizeBytes,
     lastModifiedIso: dirStat ? dirStat.mtime.toISOString() : new Date().toISOString(),

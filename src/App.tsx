@@ -744,6 +744,7 @@ export function App() {
 
       {/* Slide-over Project Inspector */}
       <ProjectDrawer
+        key={inspectedProject?.id ?? 'closed'}
         project={inspectedProject}
         systemFlutter={systemFlutter}
         availableEditors={availableEditors}

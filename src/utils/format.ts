@@ -147,6 +147,7 @@ export function filterProjects(
         p.git.branch ?? '',
         ...p.platforms.flatMap((pl) => [pl.appName ?? '', pl.bundleId ?? '']),
         ...p.git.remotes.flatMap((r) => [r.webUrl ?? '', r.fetchUrl]),
+        ...p.dependencies.map((d) => d.name),
       ]
         .join(' ')
         .toLowerCase();

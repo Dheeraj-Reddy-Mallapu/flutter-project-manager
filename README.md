@@ -30,6 +30,7 @@ If you maintain dozens—or hundreds—of Flutter apps, packages, and client fol
   - App `versionName` and `versionCode` (build number) from `pubspec.yaml` / Android config.
   - Dart SDK constraints (`pubspec.yaml` & `pubspec.lock`), Flutter SDK / FVM (`.fvm/fvm_config.json`, `.fvmrc`) / `.metadata` channel & revision / `.dart_tool/package_config.json`.
   - Gradle wrapper version, Android Gradle Plugin (AGP), Kotlin, Java/JVM target, Android `compileSdk` / `minSdk` / `targetSdk` / `ndkVersion`, and iOS/macOS deployment targets.
+  - Direct runtime, dev, and override **dependencies** from `pubspec.yaml` with exact resolved versions from `pubspec.lock`, `pub.dev` links, and package search across all projects.
 - **Git Repository & Sync Health**
   - Detects Git status (own repo, parent monorepo, or no Git), mode (**Online** vs **Local Only**), and hosting provider (**GitHub**, **GitLab**, **Bitbucket**, **Azure**, self-hosted) with clickable remote links.
   - Shows current branch, upstream tracking, **uncommitted/untracked file lists**, and **unpushed commits**.
