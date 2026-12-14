@@ -33,6 +33,7 @@ If you maintain dozens—or hundreds—of Flutter apps, packages, and client fol
 - **Git Repository & Sync Health**
   - Detects Git status (own repo, parent monorepo, or no Git), mode (**Online** vs **Local Only**), and hosting provider (**GitHub**, **GitLab**, **Bitbucket**, **Azure**, self-hosted) with clickable remote links.
   - Shows current branch, upstream tracking, **uncommitted/untracked file lists**, and **unpushed commits**.
+  - **Safe Cross-OS Line-Ending & Filemode Cleanup**: Byte-verifies unstaged tracked files against `HEAD` and the Git index to separate `CRLF/LF-only` and `chmod mode-only` noise (from switching between Windows and Linux) from real edits, allowing safe per-repo or workspace-wide cleanup without touching real changes.
 - **Global & Scoped `flutter clean`**
   - Run `flutter clean` concurrently across **all projects**, a **folder category**, **selected projects**, or a **single project** with live progress streaming and reclaimed disk space tracking.
 - **Open With Your Favorite IDE**

@@ -10,6 +10,8 @@ import {
   HardDrive,
   Loader2,
   RefreshCw,
+  ShieldCheck,
+  Sparkles,
   Trash2,
   UploadCloud,
   X,
@@ -31,10 +33,13 @@ interface ProjectDrawerProps {
   availableEditors: EditorOption[];
   cleaning: boolean;
   refreshing: boolean;
+  discardingNoise: boolean;
   cleanResult: CleanProjectResult | null;
   onClose: () => void;
   onClean: (project: FlutterProject) => void;
   onRefresh: (project: FlutterProject) => void;
+  onDiscardPhantom: (project: FlutterProject) => void;
+  onSetFilemodeFalse: (project: FlutterProject) => void;
   onOpenPath: (path: string, action: string) => void;
 }
 
@@ -44,10 +49,13 @@ export function ProjectDrawer({
   availableEditors,
   cleaning,
   refreshing,
+  discardingNoise,
   cleanResult,
   onClose,
   onClean,
   onRefresh,
+  onDiscardPhantom,
+  onSetFilemodeFalse,
   onOpenPath,
 }: ProjectDrawerProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -435,31 +443,90 @@ export function ProjectDrawer({
                   </div>
                 )}
 
-                {/* Uncommitted Files */}
-                {project.git.changedFiles.length > 0 && (
+                {/* Line-Ending / Filemode Noise (Safe to Discard) */}
+                {project.git.changedFiles.some((f) => f.changeKind !== 'real') && (
+                  <div className="p-3.5 rounded-xl border border-teal-500/30 bg-teal-500/5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-300">
+                        <ShieldCheck className="w-4 h-4" />
+                        Line-Ending / Filemode Noise ({project.git.phantomOnlyCount})
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {project.git.modeOnlyCount > 0 && (
+                          <button
+                            onClick={() => onSetFilemodeFalse(project)}
+                            disabled={discardingNoise}
+                            className="px-2 py-1 rounded-md surface-card hover:border-strong text-[11px] font-mono text-secondary hover:text-primary cursor-pointer disabled:opacity-50"
+                            title="Run git config core.filemode false in this repo so Windows/NTFS permission bits stop showing as modified"
+                          >
+                            core.filemode=false
+                          </button>
+                        )}
+                        <button
+                          onClick={() => onDiscardPhantom(project)}
+                          disabled={discardingNoise}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-teal-600 hover:bg-teal-500 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          {discardingNoise ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Sparkles className="w-3 h-3" />
+                          )}
+                          Discard Verified Noise ({project.git.phantomOnlyCount})
+                        </button>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-secondary">
+                      Verified byte-for-byte identical to <code className="text-teal-300">HEAD</code>{' '}
+                      after normalizing CRLF/LF line endings and permissions. Re-verified right before
+                      checkout — real edits are never touched.
+                    </p>
+
+                    <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
+                      {project.git.changedFiles
+                        .filter((f) => f.changeKind !== 'real')
+                        .map((f, i) => (
+                          <div
+                            key={`phantom-${f.path}-${i}`}
+                            className="flex items-center justify-between gap-2 text-xs py-0.5"
+                          >
+                            <code className="text-[11px] text-primary truncate">{f.path}</code>
+                            <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-300 shrink-0">
+                              {f.changeKind === 'crlf-only' ? 'CRLF only' : 'Mode only'}
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Real Uncommitted Files */}
+                {project.git.changedFiles.some((f) => f.changeKind === 'real') && (
                   <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-2">
                     <div className="flex items-center justify-between text-xs font-semibold text-amber-400">
                       <span className="flex items-center gap-1.5">
                         <AlertCircle className="w-3.5 h-3.5" />
-                        Uncommitted / Untracked Files ({project.git.changedFiles.length})
+                        Real Uncommitted Changes ({project.git.realChangedCount})
                       </span>
                       <span className="font-mono text-[11px]">
-                        {project.git.stagedCount} staged · {project.git.modifiedCount} modified ·{' '}
-                        {project.git.untrackedCount} untracked
+                        {project.git.stagedCount} staged · {project.git.untrackedCount} untracked
                       </span>
                     </div>
                     <div className="space-y-1 max-h-56 overflow-y-auto pr-1">
-                      {project.git.changedFiles.map((f, i) => (
-                        <div
-                          key={`${f.path}-${i}`}
-                          className="flex items-center justify-between gap-2 text-xs py-0.5"
-                        >
-                          <code className="text-[11px] text-primary truncate">{f.path}</code>
-                          <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-black/25 text-amber-300 shrink-0">
-                            {f.status}
-                          </span>
-                        </div>
-                      ))}
+                      {project.git.changedFiles
+                        .filter((f) => f.changeKind === 'real')
+                        .map((f, i) => (
+                          <div
+                            key={`real-${f.path}-${i}`}
+                            className="flex items-center justify-between gap-2 text-xs py-0.5"
+                          >
+                            <code className="text-[11px] text-primary truncate">{f.path}</code>
+                            <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-black/25 text-amber-300 shrink-0">
+                              {f.status}
+                            </span>
+                          </div>
+                        ))}
                     </div>
                   </div>
                 )}

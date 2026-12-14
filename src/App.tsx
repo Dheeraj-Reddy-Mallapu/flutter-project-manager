@@ -6,6 +6,7 @@ import {
   Layers,
   LayoutGrid,
   Loader2,
+  ShieldCheck,
   Table2,
   Trash2,
   X,
@@ -14,15 +15,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   browseDirectory,
   cleanSingleProject,
+  discardPhantomGitChanges,
   getHealth,
   openPathInSystem,
   refreshSingleProject,
   scanRootProjects,
+  setGitFilemodeFalse,
 } from './api';
 import { CleanModal } from './components/CleanModal';
 import { GroupedView } from './components/GroupedView';
 import { FlutterLogo } from './components/Icons';
 import { KpiStrip } from './components/KpiStrip';
+import { PhantomCleanupModal } from './components/PhantomCleanupModal';
 import { ProjectCard } from './components/ProjectCard';
 import { ProjectDrawer } from './components/ProjectDrawer';
 import { ProjectTable } from './components/ProjectTable';
@@ -92,11 +96,13 @@ export function App() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [cleaningIds, setCleaningIds] = useState<Set<string>>(new Set());
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
+  const [discardingNoiseId, setDiscardingNoiseId] = useState<string | null>(null);
 
   const [inspectedProject, setInspectedProject] = useState<FlutterProject | null>(null);
   const [drawerCleanResult, setDrawerCleanResult] = useState<CleanProjectResult | null>(null);
 
   const [rootPickerOpen, setRootPickerOpen] = useState(false);
+  const [phantomModalOpen, setPhantomModalOpen] = useState(false);
   const [cleanModalState, setCleanModalState] = useState<{
     open: boolean;
     title: string;
@@ -328,6 +334,67 @@ export function App() {
     );
   }, []);
 
+  const handleDiscardPhantomProject = async (project: FlutterProject) => {
+    if (!rootPath) return;
+    setDiscardingNoiseId(project.id);
+    try {
+      const res = await discardPhantomGitChanges({
+        rootPath,
+        projectPaths: [project.path],
+      });
+      if (res.updatedProjects.length > 0) {
+        const updated = res.updatedProjects[0];
+        setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+        if (inspectedProject?.id === updated.id) {
+          setInspectedProject(updated);
+        }
+      }
+      showToast(
+        `Restored ${res.totalDiscarded} verified line-ending/mode file(s)${
+          res.totalSkipped > 0 ? ` (${res.totalSkipped} real edits untouched)` : ''
+        }`,
+        'success'
+      );
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    } finally {
+      setDiscardingNoiseId(null);
+    }
+  };
+
+  const handleSetFilemodeFalse = async (project: FlutterProject) => {
+    if (!rootPath) return;
+    setDiscardingNoiseId(project.id);
+    try {
+      const updated = await setGitFilemodeFalse(rootPath, project.path);
+      if (updated) {
+        setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+        if (inspectedProject?.id === updated.id) {
+          setInspectedProject(updated);
+        }
+      }
+      showToast(`Set core.filemode=false in ${project.folderName}`, 'success');
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    } finally {
+      setDiscardingNoiseId(null);
+    }
+  };
+
+  const handleProjectsUpdated = useCallback(
+    (updatedList: FlutterProject[]) => {
+      const byId = new Map(updatedList.map((u) => [u.id, u]));
+      setProjects((prev) => prev.map((p) => byId.get(p.id) ?? p));
+      setInspectedProject((prev) => (prev ? byId.get(prev.id) ?? prev : null));
+    },
+    []
+  );
+
+  const totalPhantomNoiseFiles = useMemo(
+    () => projects.reduce((acc, p) => acc + p.git.phantomOnlyCount, 0),
+    [projects]
+  );
+
   const selectedProjects = useMemo(
     () => projects.filter((p) => selectedIds.has(p.id)),
     [projects, selectedIds]
@@ -497,6 +564,19 @@ export function App() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {totalPhantomNoiseFiles > 0 && (
+                        <button
+                          onClick={() => setPhantomModalOpen(true)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-teal-300 text-xs font-medium transition-colors cursor-pointer"
+                          title="Safely discard byte-verified CRLF/LF and filemode-only Git diffs"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>Clean CRLF/Mode</span>
+                          <span className="font-mono text-[11px] px-1.5 py-0.2 rounded bg-teal-500/20">
+                            {totalPhantomNoiseFiles}
+                          </span>
+                        </button>
+                      )}
                       {/* Sort */}
                       <div className="flex items-center rounded-lg surface-elevated overflow-hidden">
                         <select
@@ -669,11 +749,23 @@ export function App() {
         availableEditors={availableEditors}
         cleaning={inspectedProject ? cleaningIds.has(inspectedProject.id) : false}
         refreshing={inspectedProject ? refreshingId === inspectedProject.id : false}
+        discardingNoise={inspectedProject ? discardingNoiseId === inspectedProject.id : false}
         cleanResult={drawerCleanResult}
         onClose={() => setInspectedProject(null)}
         onClean={handleSingleClean}
         onRefresh={handleRefreshProject}
+        onDiscardPhantom={(p) => void handleDiscardPhantomProject(p)}
+        onSetFilemodeFalse={(p) => void handleSetFilemodeFalse(p)}
         onOpenPath={(p, action) => void handleOpenPath(p, action)}
+      />
+
+      {/* Global Safe CRLF / Mode Cleanup Modal */}
+      <PhantomCleanupModal
+        open={phantomModalOpen}
+        rootPath={rootPath}
+        projects={projects}
+        onClose={() => setPhantomModalOpen(false)}
+        onProjectsUpdated={handleProjectsUpdated}
       />
 
       {/* Root Folder Picker Modal */}

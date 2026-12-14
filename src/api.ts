@@ -83,3 +83,41 @@ export async function openPathInSystem(targetPath: string, action: string): Prom
     body: JSON.stringify({ targetPath, action }),
   });
 }
+
+export interface DiscardPhantomResponse {
+  results: {
+    projectPath: string;
+    discardedFiles: string[];
+    skippedRealFiles: string[];
+    error: string | null;
+  }[];
+  updatedProjects: FlutterProject[];
+  totalDiscarded: number;
+  totalSkipped: number;
+}
+
+export async function discardPhantomGitChanges(params: {
+  rootPath: string;
+  projectPaths: string[];
+  includeCrlf?: boolean;
+  includeMode?: boolean;
+  onlyFiles?: string[];
+}): Promise<DiscardPhantomResponse> {
+  return fetchJson('/api/git/discard-phantom', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+}
+
+export async function setGitFilemodeFalse(
+  rootPath: string,
+  projectPath: string
+): Promise<FlutterProject | null> {
+  const data = await fetchJson<{ project: FlutterProject | null }>('/api/git/set-filemode-false', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rootPath, projectPath }),
+  });
+  return data.project;
+}

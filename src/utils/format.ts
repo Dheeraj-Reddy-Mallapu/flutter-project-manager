@@ -103,10 +103,16 @@ export function filterProjects(
 
     switch (filters.gitFilter) {
       case 'attention':
-        if (!p.git.hasUncommitted && !p.git.hasUnpushed) return false;
+        if (p.git.realChangedCount === 0 && !p.git.hasUnpushed) return false;
+        break;
+      case 'real-dirty':
+        if (p.git.realChangedCount === 0) return false;
         break;
       case 'uncommitted':
         if (!p.git.hasUncommitted) return false;
+        break;
+      case 'phantom':
+        if (p.git.phantomOnlyCount === 0) return false;
         break;
       case 'unpushed':
         if (!p.git.hasUnpushed) return false;
@@ -170,11 +176,13 @@ export function sortProjects(
         return (a.buildDirSizeBytes - b.buildDirSizeBytes) * dir;
       case 'dirty': {
         const scoreA =
-          (a.git.hasUncommitted ? 1000 + a.git.changedFiles.length : 0) +
-          (a.git.hasUnpushed ? 500 + a.git.aheadCount : 0);
+          a.git.realChangedCount * 100 +
+          (a.git.hasUnpushed ? 500 + a.git.aheadCount : 0) +
+          a.git.phantomOnlyCount;
         const scoreB =
-          (b.git.hasUncommitted ? 1000 + b.git.changedFiles.length : 0) +
-          (b.git.hasUnpushed ? 500 + b.git.aheadCount : 0);
+          b.git.realChangedCount * 100 +
+          (b.git.hasUnpushed ? 500 + b.git.aheadCount : 0) +
+          b.git.phantomOnlyCount;
         if (scoreA !== scoreB) return (scoreA - scoreB) * dir;
         return a.folderName.localeCompare(b.folderName) * dir;
       }

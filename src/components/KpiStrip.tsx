@@ -17,6 +17,8 @@ export function KpiStrip({ projects, filters, onUpdateFilters }: KpiStripProps) 
   const cleanableBytes = cleanable.reduce((acc, p) => acc + p.buildDirSizeBytes, 0);
 
   const dirtyProjects = projects.filter((p) => p.git.hasUncommitted);
+  const realDirtyCount = projects.filter((p) => p.git.realChangedCount > 0).length;
+  const phantomOnlyRepos = projects.filter((p) => p.git.onlyPhantomChanges).length;
   const unpushedProjects = projects.filter((p) => p.git.hasUnpushed);
   const onlineGit = projects.filter((p) => p.git.mode === 'online').length;
 
@@ -72,11 +74,11 @@ export function KpiStrip({ projects, filters, onUpdateFilters }: KpiStripProps) 
       <button
         onClick={() =>
           onUpdateFilters({
-            gitFilter: filters.gitFilter === 'uncommitted' ? 'all' : 'uncommitted',
+            gitFilter: filters.gitFilter === 'real-dirty' ? 'all' : 'real-dirty',
           })
         }
         className={`text-left p-3.5 rounded-xl surface-card transition-all cursor-pointer ${
-          filters.gitFilter === 'uncommitted'
+          filters.gitFilter === 'real-dirty'
             ? 'border-amber-500/60 ring-1 ring-amber-500/30'
             : 'hover:border-amber-500/40'
         }`}
@@ -86,8 +88,12 @@ export function KpiStrip({ projects, filters, onUpdateFilters }: KpiStripProps) 
           <FileWarning className="w-4 h-4 text-amber-400" />
         </div>
         <div className="mt-1.5 flex items-baseline gap-2">
-          <span className="text-2xl font-bold font-mono text-primary">{dirtyProjects.length}</span>
-          <span className="text-xs text-muted">dirty working trees</span>
+          <span className="text-2xl font-bold font-mono text-primary">{realDirtyCount}</span>
+          <span className="text-xs text-muted truncate">
+            {phantomOnlyRepos > 0
+              ? `real · ${phantomOnlyRepos} CRLF-only`
+              : `${dirtyProjects.length} working trees`}
+          </span>
         </div>
       </button>
 

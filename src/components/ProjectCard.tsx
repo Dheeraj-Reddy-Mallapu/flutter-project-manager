@@ -220,16 +220,24 @@ export function ProjectCard({
             <span className="text-[11px] text-muted">Git not initialized</span>
           )}
 
-          {/* Uncommitted / Unpushed / Clean Badges */}
+          {/* Uncommitted / Phantom Noise / Unpushed / Clean Badges */}
           {project.git.enabled && (
             <div className="flex items-center gap-1.5 shrink-0">
-              {project.git.hasUncommitted && (
+              {project.git.realChangedCount > 0 && (
                 <span
-                  title={`${project.git.changedFiles.length} uncommitted file(s)`}
+                  title={`${project.git.realChangedCount} real uncommitted file(s)`}
                   className="inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30"
                 >
                   <AlertCircle className="w-3 h-3" />
-                  {project.git.changedFiles.length}
+                  {project.git.realChangedCount}
+                </span>
+              )}
+              {project.git.phantomOnlyCount > 0 && (
+                <span
+                  title={`${project.git.crlfOnlyCount} CRLF-only, ${project.git.modeOnlyCount} mode-only (no real code edits)`}
+                  className="inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-300 border border-teal-500/30"
+                >
+                  CRLF {project.git.phantomOnlyCount}
                 </span>
               )}
               {project.git.hasUnpushed && (

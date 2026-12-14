@@ -43,10 +43,13 @@ export interface GitRemote {
   provider: GitProvider;
 }
 
+export type GitChangeKind = 'crlf-only' | 'mode-only' | 'real';
+
 export interface GitChangedFile {
   code: string;
   path: string;
   status: 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked' | 'conflicted';
+  changeKind: GitChangeKind;
 }
 
 export interface GitUnpushedCommit {
@@ -80,6 +83,11 @@ export interface GitInfo {
   stagedCount: number;
   modifiedCount: number;
   untrackedCount: number;
+  phantomOnlyCount: number;
+  crlfOnlyCount: number;
+  modeOnlyCount: number;
+  realChangedCount: number;
+  onlyPhantomChanges: boolean;
   changedFiles: GitChangedFile[];
   lastCommit: GitLastCommit | null;
   error: string | null;
@@ -160,7 +168,9 @@ export type SortDir = 'asc' | 'desc';
 export type GitFilter =
   | 'all'
   | 'attention'
+  | 'real-dirty'
   | 'uncommitted'
+  | 'phantom'
   | 'unpushed'
   | 'online'
   | 'github'

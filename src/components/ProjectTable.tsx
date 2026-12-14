@@ -249,10 +249,21 @@ export function ProjectTable({
                       <span className="text-[11px] text-muted">—</span>
                     ) : (
                       <div className="flex items-center gap-1.5">
-                        {p.git.hasUncommitted && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400">
+                        {p.git.realChangedCount > 0 && (
+                          <span
+                            title={`${p.git.realChangedCount} real uncommitted file(s)`}
+                            className="inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400"
+                          >
                             <AlertCircle className="w-3 h-3" />
-                            {p.git.changedFiles.length}
+                            {p.git.realChangedCount}
+                          </span>
+                        )}
+                        {p.git.phantomOnlyCount > 0 && (
+                          <span
+                            title={`${p.git.crlfOnlyCount} CRLF-only, ${p.git.modeOnlyCount} mode-only`}
+                            className="inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-300"
+                          >
+                            CRLF {p.git.phantomOnlyCount}
                           </span>
                         )}
                         {p.git.hasUnpushed && (

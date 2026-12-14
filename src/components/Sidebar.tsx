@@ -100,7 +100,9 @@ export function Sidebar({
   const gitCounts = useMemo(() => {
     return {
       all: projects.length,
-      attention: projects.filter((p) => p.git.hasUncommitted || p.git.hasUnpushed).length,
+      attention: projects.filter((p) => p.git.realChangedCount > 0 || p.git.hasUnpushed).length,
+      'real-dirty': projects.filter((p) => p.git.realChangedCount > 0).length,
+      phantom: projects.filter((p) => p.git.phantomOnlyCount > 0).length,
       uncommitted: projects.filter((p) => p.git.hasUncommitted).length,
       unpushed: projects.filter((p) => p.git.hasUnpushed).length,
       online: projects.filter((p) => p.git.mode === 'online').length,
@@ -208,8 +210,9 @@ export function Sidebar({
 
   const gitItems: { id: GitFilter; label: string; count: number; dot?: string }[] = [
     { id: 'all', label: 'All Projects', count: gitCounts.all },
-    { id: 'attention', label: 'Needs Attention', count: gitCounts.attention, dot: 'bg-amber-400' },
-    { id: 'uncommitted', label: 'Uncommitted Files', count: gitCounts.uncommitted, dot: 'bg-amber-400' },
+    { id: 'attention', label: 'Real Attention', count: gitCounts.attention, dot: 'bg-amber-400' },
+    { id: 'real-dirty', label: 'Real Uncommitted', count: gitCounts['real-dirty'], dot: 'bg-amber-400' },
+    { id: 'phantom', label: 'CRLF / Mode Noise', count: gitCounts.phantom, dot: 'bg-teal-400' },
     { id: 'unpushed', label: 'Unpushed Commits', count: gitCounts.unpushed, dot: 'bg-violet-400' },
     { id: 'github', label: 'GitHub', count: gitCounts.github, dot: 'bg-emerald-400' },
     { id: 'gitlab', label: 'GitLab', count: gitCounts.gitlab, dot: 'bg-orange-400' },

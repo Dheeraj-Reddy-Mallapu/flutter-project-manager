@@ -7,6 +7,11 @@ import express, { type Response } from 'express';
 import { detectAvailableEditors, openProjectWith } from './editors.js';
 import { browseDirectory, isDirectory } from './fsBrowser.js';
 import {
+  discardVerifiedPhantomChanges,
+  setCoreFilemodeFalse,
+  type DiscardPhantomResult,
+} from './gitInspector.js';
+import {
   findFlutterExecutable,
   getSystemFlutterInfo,
   runFlutterCleanOnProject,
@@ -272,6 +277,57 @@ app.post('/api/clean/cancel', (req, res) => {
   job.cancelled = true;
   job.abortController.abort();
   res.json({ ok: true });
+});
+
+app.post('/api/git/discard-phantom', async (req, res) => {
+  const { rootPath, projectPaths, includeCrlf, includeMode, onlyFiles } = req.body as {
+    rootPath?: string;
+    projectPaths?: string[];
+    includeCrlf?: boolean;
+    includeMode?: boolean;
+    onlyFiles?: string[];
+  };
+
+  if (!rootPath || !Array.isArray(projectPaths) || projectPaths.length === 0) {
+    res.status(400).json({ error: 'rootPath and projectPaths are required.' });
+    return;
+  }
+
+  const results: DiscardPhantomResult[] = [];
+  const updatedProjects = [];
+
+  for (const projectPath of projectPaths) {
+    if (!(await isDirectory(projectPath))) continue;
+    const result = await discardVerifiedPhantomChanges(projectPath, {
+      includeCrlf: includeCrlf ?? true,
+      includeMode: includeMode ?? true,
+      onlyFiles,
+    });
+    results.push(result);
+    const refreshed = await inspectSingleProject(rootPath, projectPath);
+    if (refreshed) updatedProjects.push(refreshed);
+  }
+
+  const totalDiscarded = results.reduce((acc, r) => acc + r.discardedFiles.length, 0);
+  const totalSkipped = results.reduce((acc, r) => acc + r.skippedRealFiles.length, 0);
+
+  res.json({ results, updatedProjects, totalDiscarded, totalSkipped });
+});
+
+app.post('/api/git/set-filemode-false', async (req, res) => {
+  const { rootPath, projectPath } = req.body as { rootPath?: string; projectPath?: string };
+  if (!rootPath || !projectPath || !(await isDirectory(projectPath))) {
+    res.status(400).json({ error: 'Valid rootPath and projectPath are required.' });
+    return;
+  }
+
+  try {
+    await setCoreFilemodeFalse(projectPath);
+    const project = await inspectSingleProject(rootPath, projectPath);
+    res.json({ project });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
 });
 
 app.post('/api/open', async (req, res) => {
