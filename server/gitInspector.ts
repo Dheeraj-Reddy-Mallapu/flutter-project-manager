@@ -401,23 +401,35 @@ export async function inspectGitRepo(projectPath: string): Promise<GitInfo> {
   let crlfOnlyCount = 0;
   let modeOnlyCount = 0;
   let realChangedCount = 0;
-  const changedFiles: GitChangedFile[] = [];
+  const realFilesList: GitChangedFile[] = [];
+  const phantomFilesList: GitChangedFile[] = [];
 
   for (const entry of rawEntries) {
     const changeKind: GitChangeKind = kindsMap.get(entry.path) ?? 'real';
-    if (changeKind === 'crlf-only') crlfOnlyCount++;
-    else if (changeKind === 'mode-only') modeOnlyCount++;
-    else realChangedCount++;
+    const item: GitChangedFile = {
+      code: entry.code,
+      path: entry.path,
+      status: parseChangedFileStatus(entry.code),
+      changeKind,
+    };
 
-    if (changedFiles.length < 300) {
-      changedFiles.push({
-        code: entry.code,
-        path: entry.path,
-        status: parseChangedFileStatus(entry.code),
-        changeKind,
-      });
+    if (changeKind === 'crlf-only') {
+      crlfOnlyCount++;
+      phantomFilesList.push(item);
+    } else if (changeKind === 'mode-only') {
+      modeOnlyCount++;
+      phantomFilesList.push(item);
+    } else {
+      realChangedCount++;
+      realFilesList.push(item);
     }
   }
+
+  // Always preserve all real files first, plus up to 2000 phantom files so large repos clean in one pass
+  const changedFiles: GitChangedFile[] = [
+    ...realFilesList,
+    ...phantomFilesList.slice(0, Math.max(0, 2000 - realFilesList.length)),
+  ];
 
   const phantomOnlyCount = crlfOnlyCount + modeOnlyCount;
   const onlyPhantomChanges = phantomOnlyCount > 0 && realChangedCount === 0;
