@@ -1,0 +1,54 @@
+{
+  "name": "flutter-project-manager",
+  "version": "1.0.0",
+  "description": "Local web dashboard to discover, categorize, inspect, and batch-clean all Flutter projects on your machine.",
+  "license": "MIT",
+  "keywords": [
+    "flutter",
+    "flutter-project-manager",
+    "flutter-clean",
+    "dart",
+    "gradle",
+    "android-studio",
+    "antigravity",
+    "vscode",
+    "developer-tools",
+    "workspace-manager",
+    "git-status"
+  ],
+  "private": false,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Dheeraj-Reddy-Mallapu/flutter-project-manager.git"
+  },
+  "homepage": "https://github.com/Dheeraj-Reddy-Mallapu/flutter-project-manager#readme",
+  "bugs": {
+    "url": "https://github.com/Dheeraj-Reddy-Mallapu/flutter-project-manager/issues"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,magenta \"tsx watch server/index.ts\" \"vite\"",
+    "build": "vite build && tsc -p tsconfig.server.json",
+    "start": "node dist-server/index.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "yaml": "^2.7.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "concurrently": "^9.1.2",
+    "tailwindcss": "^4.1.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.2"
+  }
+}
